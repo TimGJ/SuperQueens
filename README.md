@@ -47,7 +47,7 @@ packed storage across batches at size 16. Both modes are tested up to the first 
 
 ## GitHub Pages
 
-The project site targets https://timgj.github.io/SuperQueens/. Only the contents
+The project site targets https://superqueens.org/. Only the contents
 of `public/` belong on the `gh-pages` branch. Relative asset and worker URLs
 allow the same files to run locally and under the project path.
 
@@ -59,7 +59,3 @@ node --test solver.test.mjs
 git push origin main
 git subtree push --prefix=public origin gh-pages
 ```
-
-## Outstanding
-
-Custom domain configuration is deferred.
