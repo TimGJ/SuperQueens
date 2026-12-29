@@ -1,4 +1,4 @@
-import {unpack} from './solver.mjs'
+import {unpack, stride, uniqueFlag} from './solver.mjs'
 
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-GB')
@@ -43,7 +43,8 @@ function controls() {
   $('run').textContent = !worker ? '▶　Start search' : finished ? '▶　Run again' : paused ? '▶　Resume' : 'Ⅱ　Pause'
   $('step').disabled = !!worker && !finished && (!paused || !latest || (cursor >= trace.length && !latest.done))
   $('finish').hidden = !worker || finished || (cursor >= trace.length && !!latest)
-  $('status').textContent = !worker ? 'Ready' : finished ? 'Complete' : paused ? 'Paused' : 'Searching'
+  $('stop').hidden = d <= 16 || finished || !latest?.saved || latest.done
+  $('status').textContent = !worker ? 'Ready' : finished ? (latest.partial ? 'Partial results' : 'Complete') : paused ? 'Paused' : 'Searching'
 }
 
 function reset() {
@@ -55,6 +56,7 @@ function reset() {
   cursor = 0
   batches = []
   d = Number($('size').value)
+  $('warning').hidden = d <= 16
   $('dimension').textContent = d+' × '+d
   $('caption').textContent = knight ? 'Superqueens' : 'N-Queens'
   $('normal').setAttribute('aria-pressed', !knight)
@@ -84,7 +86,7 @@ function reset() {
 
 function browse(number) {
   const distinct = $('distinct').checked
-  const count = distinct ? latest.unique : latest.total
+  const count = distinct ? latest.savedUnique : latest.saved
   position = Math.min(count,Math.max(1,Math.trunc(number)||1))
   $('index').value = position
   $('index').max = count
@@ -93,11 +95,11 @@ function browse(number) {
   $('next').disabled = position === count
   const key = distinct ? 'unique' : 'total'
   const batch = batches.find(b => b[key] >= position)
-  let offset = batch.data.length - 3*(batch.total-position+1)
+  let offset = batch.data.length - stride*(batch.total-position+1)
   if (distinct) {
     let index = batch.unique
-    for (offset = batch.data.length-3; offset >= 0; offset -= 3) {
-      if ((batch.data[offset+2] & 65536) && index-- === position) break
+    for (offset = batch.data.length-stride; offset >= 0; offset -= stride) {
+      if ((batch.data[offset] & uniqueFlag) && index-- === position) break
     }
   }
   draw(unpack(batch.data,offset,d),latest.target)
@@ -132,8 +134,9 @@ function advance(single = false) {
       worker.terminate()
       if (latest.total) {
         $('results').hidden = false
+        $('limited').hidden = latest.total <= latest.saved
         browse(1)
-        log('Complete. '+fmt(latest.total)+' solutions with '+latest.target+' pieces.')
+        log((latest.partial ? 'Stopped. ' : 'Complete. ')+fmt(latest.total)+' solutions with '+latest.target+' pieces.')
       } else {
         draw(latest.board,d)
         log('Complete. No solution exists with '+d+' queens.')
@@ -156,7 +159,7 @@ function start(single) {
     log('Search failed. Check the browser console and reload.')
   }
   worker.onmessage = ({data}) => {
-    if (data.data.length) batches.push({data:data.data,total:data.total,unique:data.unique})
+    if (data.data.length) batches.push({data:data.data,total:data.saved,unique:data.savedUnique})
     const initial = !latest
     latest = data
     trace.push(...data.trace)
@@ -183,6 +186,12 @@ $('run').onclick = () => {
 $('step').onclick = () => {
   if (!worker || finished) return start(true)
   advance(true)
+}
+$('stop').onclick = () => {
+  latest.partial = true
+  latest.done = true
+  skipping = true
+  advance()
 }
 $('finish').onclick = () => {
   paused = false
