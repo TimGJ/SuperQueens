@@ -63,3 +63,7 @@ h1 span{width:32px;line-height:32px;font-size:23px}
 .stats{padding:9px 0}
 #board{margin:10px 0}
 }
+#warning,#limited{font-size:13px;color:var(--muted);margin:10px 0}
+#stop{width:100%;margin-top:10px;color:var(--green)}
+.stats strong,small{overflow-wrap:anywhere}
+.stats div{min-width:0}

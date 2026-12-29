@@ -1,6 +1,6 @@
 # Superqueens
 
-An interactive N-Queens and Superqueens visualiser for boards from 1×1 to 16×16.
+An interactive N-Queens and Superqueens visualiser for boards from 1×1 to 24×24.
 
 ## Run locally
 
@@ -34,13 +34,20 @@ or enter a solution number. Unique only selects the lexicographically first
 board under the eight rotations and reflections of the square.
 
 Large searches can take time and memory. The 16×16 Queen case stores 14,772,512
-solutions at 12 bytes each (about 169 MiB plus browser overhead).
+solutions at 16 bytes each (about 225 MiB plus browser overhead).
+
+Above 16×16, the worker keeps counting with BigInt but stores only the first
+5 million placements (about 76 MiB). Exhaustive enumeration is impractical
+at the largest sizes. Use Stop and browse once the worker finds a solution.
+This ends the search at the latest reported batch. Partial unique counts
+include only canonical representatives already encountered. The gallery
+filter applies to stored placements only.
 
 ## Tests
 
 Run `node --test solver.test.mjs` with Node.js 24. The tests compare board sets
 and symmetry counts with an independent enumerator through size 9 and exercise
-packed storage across batches at size 16.
+packed storage across batches at size 16. Both 24×24 modes are checked up to the first valid placement.
 
 ## Outstanding
 

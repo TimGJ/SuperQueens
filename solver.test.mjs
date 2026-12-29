@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {solve, unpack} from './public/solver.mjs'
+import {solve, unpack, stride, uniqueFlag} from './public/solver.mjs'
 
 // Independent enumeration by testing each candidate against all prior pieces.
 function reference(d, knight) {
@@ -47,10 +47,10 @@ for (const knight of [false,true]) {
       const actual = new Set()
       let unique = 0
       solve(d,knight,({data,done,total,target,unique:count}) => {
-        for (let i=0; i<data.length; i+=3) {
+        for (let i=0; i<data.length; i+=stride) {
           const b = unpack(data,i,d)
           actual.add(b.flatMap((x,y) => x<0 ? [] : [y*d+x]).sort().join())
-          if (data[i+2] & 65536) unique++
+          if (data[i] & uniqueFlag) unique++
         }
         if (done) {
           assert.equal(target, knight ? best : d)
@@ -66,9 +66,30 @@ for (const knight of [false,true]) {
 
 test('16 columns and multiple batches', () => {
   solve(16,true,({data,total,unique,done}) => {
-    for (let i=0; i<data.length; i+=3) {
+    for (let i=0; i<data.length; i+=stride) {
       assert.equal(new Set(unpack(data,i,16)).size,16)
     }
     if (done) assert.deepEqual([total,unique],[202900,25411])
   },0)
 })
+
+for (const knight of [false, true]) {
+  test('24×24 first solution, knight moves ' + knight, () => {
+    const stop = new Error('first solution checked')
+    assert.throws(() => solve(24, knight, result => {
+      if (!result.saved) return
+      assert.equal(result.total, 1n)
+      assert.equal(result.unique, 1n)
+      const board = unpack(result.data, 0, 24)
+      assert.deepEqual([...board].sort((a,b) => a-b), Array.from({length:24}, (_,i) => i))
+      for (let i=0; i<24; i++) {
+        for (let j=0; j<i; j++) {
+          const dx = Math.abs(board[i]-board[j])
+          assert.notEqual(dx, i-j)
+          if (knight) assert.notEqual(dx*(i-j), 2)
+        }
+      }
+      throw stop
+    }), error => error === stop)
+  })
+}

@@ -17,23 +17,39 @@ function representative(board, inverse) {
   return true
 }
 
+// Six five-bit fields per word. Zero denotes an empty row.
+export const stride = 4
+export const uniqueFlag = 1 << 30
+export const galleryLimit = 5_000_000
+
 export function solve(d, knight, emit, traceLimit = 3000) {
   const board = new Int8Array(d).fill(-1)
   const inverse = board.slice()
   const mask = (1 << d) - 1
   let total = 0, unique = 0, nodes = 0, target = d
   let trace = [], remaining = traceLimit
-  let batch = new Uint32Array(3 * 8192), used = 0
+  const batch = new Uint32Array(stride * 8192)
+  let used = 0, saved = 0, savedUnique = 0
+  const limit = d > 16 ? galleryLimit : Infinity
+  // Accumulate large counts only at batch boundaries to keep recursion cheap.
+  let allNodes = 0n, allTotal = 0n, allUnique = 0n
 
   function flush(done = false) {
-    emit({done, target, total, unique, nodes, trace, board: board.slice(),
+    allNodes += BigInt(nodes)
+    allTotal += BigInt(total)
+    allUnique += BigInt(unique)
+    const counts = d > 16
+      ? {nodes: allNodes, total: allTotal, unique: allUnique}
+      : {nodes: Number(allNodes), total: saved, unique: savedUnique}
+    nodes = total = unique = 0
+    emit({done, target, ...counts, saved, savedUnique, trace, board: board.slice(),
           data: batch.slice(0, used)})
     used = 0
     trace = []
   }
 
   function record(action, row) {
-    trace.push({action, row, target, board: board.slice(), total, unique, nodes})
+    trace.push({action, row, target, board: board.slice(), total: saved, unique: savedUnique, nodes: Number(allNodes) + nodes})
     if (--remaining === 0) flush()
   }
 
@@ -41,19 +57,20 @@ export function solve(d, knight, emit, traceLimit = 3000) {
     total++
     const first = representative(board, inverse)
     if (first) unique++
-    // Two words of four-bit columns and a row occupancy mask with a symmetry flag.
-    let lo = 0, hi = 0, flags = first << 16
-    for (let i = 0; i < d; i++) {
-      if (board[i] < 0) continue
-      flags |= 1 << i
-      if (i < 8) lo |= board[i] << (4 * i)
-      else hi |= board[i] << (4 * (i - 8))
+    if (saved < limit) {
+      for (let i = 0; i < stride; i++) batch[used+i] = 0
+      for (let i = 0; i < d; i++) {
+        batch[used + Math.floor(i/6)] |= (board[i]+1) << (5*(i%6))
+      }
+      if (first) {
+        batch[used] |= uniqueFlag
+        savedUnique++
+      }
+      used += stride
+      saved++
     }
-    batch[used++] = lo
-    batch[used++] = hi
-    batch[used++] = flags
     if (remaining) record('solution', row)
-    if (used === batch.length) flush()
+    if (used === batch.length || (d > 16 && saved === 1)) flush()
   }
 
   function visit(row, left, cols, down, up, prev, older) {
@@ -81,12 +98,12 @@ export function solve(d, knight, emit, traceLimit = 3000) {
   for (; target >= 1; target--) {
     if (remaining) record('start', 0)
     visit(0, target, 0, 0, 0, 0, 0)
-    if (total || !knight) break
+    if (saved || !knight) break
   }
   flush(true)
 }
 
 export function unpack(data, offset, d) {
-  return Array.from({length:d}, (_, i) => data[offset+2] & (1 << i)
-    ? (data[offset + (i >> 3)] >>> (4 * (i % 8))) & 15 : -1)
+  return Array.from({length:d}, (_, i) =>
+    ((data[offset + Math.floor(i/6)] >>> (5*(i%6))) & 31) - 1)
 }
