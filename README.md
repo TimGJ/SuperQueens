@@ -1,0 +1,43 @@
+# Superqueens
+
+An interactive N-Queens and Superqueens visualiser for boards from 1×1 to 16×16.
+
+## Run locally
+
+From the repository root run
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory public
+```
+
+Open http://localhost:8080/ in a modern browser. Use HTTP so the browser can load
+the module worker. No build, dependencies or external services are needed.
+
+## Explore the search
+
+The initial board shows an example. Start search replaces it with the search in
+progress. Pause stops playback while the worker continues computing. Step shows
+one event at a time. Skip animation switches to live counts for the current run.
+Reset stops the worker and clears the board. Changing size or piece resets the run.
+
+The solver tracks occupied columns and diagonals with bit masks. Superqueens also
+attack with knight moves. If the full target fails, the search reduces it by one
+and allows empty rows anywhere. Normal queens always retain the full target.
+
+The first 3,000 events are recorded for playback, followed by periodic samples.
+The log retains the latest 80 messages. Once complete, browse with the arrows
+or enter a solution number. Unique only selects the lexicographically first
+board under the eight rotations and reflections of the square.
+
+Large searches can take time and memory. The 16×16 Queen case stores 14,772,512
+solutions at 12 bytes each (about 169 MiB plus browser overhead).
+
+## Tests
+
+Run `node --test solver.test.mjs` with Node.js 24. The tests compare board sets
+and symmetry counts with an independent enumerator through size 9 and exercise
+packed storage across batches at size 16.
+
+## Outstanding
+
+GitHub Pages deployment and custom domain configuration are deferred.

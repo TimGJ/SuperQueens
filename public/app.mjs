@@ -1,0 +1,204 @@
+import {unpack} from './solver.mjs'
+
+const $ = id => document.getElementById(id)
+const fmt = n => n.toLocaleString('en-GB')
+const file = i => String.fromCharCode(97+i)
+const delays = [1500, 800, 400, 160, 50, 10, 0]
+const delay = () => delays[$('speed').value]
+let d, knight = false, worker, timer, paused, finished, latest, trace, cursor, batches, position
+let cells, previous, skipping
+
+function draw(board, target, highlight = -1) {
+  board.forEach((col,row) => {
+    if (previous[row] >= 0) cells[row*d+previous[row]].textContent = ''
+    if (col >= 0) cells[row*d+col].textContent = '♛'
+  })
+  previous = board
+  $('board').querySelector('.active')?.classList.remove('active')
+  cells[highlight]?.classList.add('active')
+  const squares = Array.from(board, (col,row) => col < 0 ? '' : file(col)+(d-row)).filter(Boolean)
+  $('board').setAttribute('aria-label', squares.length ? 'Pieces on '+squares.join(', ') : 'Empty board')
+  $('placed').textContent = squares.length+' / '+target
+}
+
+function log(message) {
+  const item = document.createElement('li')
+  item.textContent = message
+  const list = $('log')
+  list.prepend(item)
+  if (list.children.length > 80) list.lastChild.remove()
+  list.scrollTop = 0
+}
+
+function counts({total,unique,nodes}) {
+  $('total').textContent = fmt(total)
+  $('unique').textContent = fmt(unique)
+  $('nodes').textContent = fmt(nodes)+' nodes'
+}
+
+function controls() {
+  $('run').textContent = !worker ? '▶　Start search' : finished ? '▶　Run again' : paused ? '▶　Resume' : 'Ⅱ　Pause'
+  $('step').disabled = !!worker && !finished && (!paused || !latest || (cursor >= trace.length && !latest.done))
+  $('finish').hidden = !worker || finished || (cursor >= trace.length && !!latest)
+  $('status').textContent = !worker ? 'Ready' : finished ? 'Complete' : paused ? 'Paused' : 'Searching'
+}
+
+function reset() {
+  worker?.terminate()
+  worker = latest = null
+  clearTimeout(timer)
+  paused = finished = skipping = false
+  trace = []
+  cursor = 0
+  batches = []
+  d = Number($('size').value)
+  $('dimension').textContent = d+' × '+d
+  $('caption').textContent = knight ? 'Superqueens' : 'N-Queens'
+  $('normal').setAttribute('aria-pressed', !knight)
+  $('super').setAttribute('aria-pressed', knight)
+  $('results').hidden = true
+  $('distinct').checked = false
+  $('board').style.setProperty('--d',d)
+  $('board').style.gridTemplateColumns = 'repeat('+d+',1fr)'
+  $('board').style.gridTemplateRows = 'repeat('+d+',1fr)'
+  cells = Array.from({length:d*d}, (_,i) => {
+    const cell = document.createElement('div')
+    const row = Math.floor(i/d), col = i%d
+    cell.className = (row+col)%2 ? 'cell dark' : 'cell'
+    if (!col) cell.dataset.rank = d-row
+    if (row === d-1) cell.dataset.file = file(col)
+    return cell
+  })
+  $('board').replaceChildren(...cells)
+  previous = []
+  draw(Array(d).fill(-1),d)
+  counts({total:0,unique:0,nodes:0})
+  controls()
+  $('log').replaceChildren()
+  log(knight ? 'Superqueens also attack with a knight’s move.' : 'Queens attack along rows, columns and diagonals.')
+  log('Ready. Start the search or step through each move.')
+}
+
+function browse(number) {
+  const distinct = $('distinct').checked
+  const count = distinct ? latest.unique : latest.total
+  position = Math.min(count,Math.max(1,Math.trunc(number)||1))
+  $('index').value = position
+  $('index').max = count
+  $('count').textContent = fmt(count)
+  $('prev').disabled = position === 1
+  $('next').disabled = position === count
+  const key = distinct ? 'unique' : 'total'
+  const batch = batches.find(b => b[key] >= position)
+  let offset = batch.data.length - 3*(batch.total-position+1)
+  if (distinct) {
+    let index = batch.unique
+    for (offset = batch.data.length-3; offset >= 0; offset -= 3) {
+      if ((batch.data[offset+2] & 65536) && index-- === position) break
+    }
+  }
+  draw(unpack(batch.data,offset,d),latest.target)
+}
+
+function showEvent(event) {
+  const {action,row,board,target,total} = event
+  const col = action === 'remove' ? previous[row] : board[row]
+  const square = file(col)+(d-row)
+  draw(board,target,['place','remove'].includes(action) ? row*d+col : -1)
+  counts(event)
+  switch (action) {
+    case 'start': log((target < d ? 'No solution with '+(target+1)+'. ' : '')+'Trying '+target+' pieces.'); break
+    case 'place': log('Place on '+square+' — safe square.'); break
+    case 'remove': log('Backtrack — remove from '+square+'.'); break
+    case 'skip': log('Try leaving rank '+(d-row)+' empty.'); break
+    case 'solution': log('Found solution '+fmt(total)+'.'); break
+  }
+}
+
+function advance(single = false) {
+  clearTimeout(timer)
+  if (!latest || finished) return
+  if (!skipping && cursor < trace.length && (delay() || single)) {
+    showEvent(trace[cursor++])
+    if (!paused) timer = setTimeout(advance,delay())
+  } else {
+    cursor = trace.length
+    counts(latest)
+    if (latest.done) {
+      finished = true
+      worker.terminate()
+      if (latest.total) {
+        $('results').hidden = false
+        browse(1)
+        log('Complete. '+fmt(latest.total)+' solutions with '+latest.target+' pieces.')
+      } else {
+        draw(latest.board,d)
+        log('Complete. No solution exists with '+d+' queens.')
+      }
+    } else {
+      draw(latest.board,latest.target)
+      log('Searching for '+latest.target+' pieces. '+fmt(latest.total)+' solutions so far.')
+    }
+  }
+  controls()
+}
+
+function start(single) {
+  reset()
+  paused = single
+  $('log').replaceChildren()
+  worker = new Worker('./worker.mjs',{type:'module'})
+  worker.onerror = () => {
+    reset()
+    log('Search failed. Check the browser console and reload.')
+  }
+  worker.onmessage = ({data}) => {
+    if (data.data.length) batches.push({data:data.data,total:data.total,unique:data.unique})
+    const initial = !latest
+    latest = data
+    trace.push(...data.trace)
+    if (initial) advance(single)
+    else if (!paused && cursor >= trace.length) advance()
+    else controls()
+  }
+  worker.postMessage({size:d,knight})
+  controls()
+}
+
+$('size').oninput = reset
+$('normal').onclick = () => { knight = false; reset() }
+$('super').onclick = () => { knight = true; reset() }
+$('reset').onclick = reset
+$('help').onclick = () => $('rules').showModal()
+$('run').onclick = () => {
+  if (!worker || finished) return start(false)
+  paused = !paused
+  clearTimeout(timer)
+  if (!paused) advance()
+  controls()
+}
+$('step').onclick = () => {
+  if (!worker || finished) return start(true)
+  advance(true)
+}
+$('finish').onclick = () => {
+  paused = false
+  cursor = trace.length
+  skipping = true
+  advance()
+  controls()
+}
+$('speed').oninput = () => {
+  $('rate').textContent = delay() ? (1000/delay()).toFixed(1).replace(/\.0$/,'')+' steps/s' : 'Instant'
+  if (worker && !finished && !paused) advance()
+}
+$('distinct').onchange = () => browse(1)
+$('prev').onclick = () => browse(position-1)
+$('next').onclick = () => browse(position+1)
+$('index').onchange = () => browse(Number($('index').value))
+$('speed').oninput()
+reset()
+if (d === 8) {
+  draw([0,4,7,5,2,6,1,3],8)
+  $('status').textContent = 'Example'
+}
