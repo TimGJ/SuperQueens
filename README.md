@@ -1,4 +1,4 @@
-# Superqueens
+# SuperQueens
 
 An interactive N-Queens and Superqueens visualiser for boards from 1×1 to 20×20.
 
@@ -45,6 +45,21 @@ Run `node --test solver.test.mjs` with Node.js 24. The tests compare board sets
 and symmetry counts with an independent enumerator through size 9 and exercise
 packed storage across batches at size 16. Both modes are tested up to the first valid 20×20 placement.
 
+## GitHub Pages
+
+The project site targets https://timgj.github.io/SuperQueens/. Only the contents
+of `public/` belong on the `gh-pages` branch. Relative asset and worker URLs
+allow the same files to run locally and under the project path.
+
+In Settings → Pages, use **Deploy from a branch**, **gh-pages**, **/ (root)**.
+To publish a tested revision from a clean main branch, run
+
+```sh
+node --test solver.test.mjs
+git push origin main
+git subtree push --prefix=public origin gh-pages
+```
+
 ## Outstanding
 
-GitHub Pages deployment and custom domain configuration are deferred.
+Custom domain configuration is deferred.
