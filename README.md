@@ -18,6 +18,10 @@ the module worker. No build, dependencies or external services are needed.
 The initial board shows an example. Start search replaces it with the search in
 progress. Pause stops playback while the worker continues computing. Step shows
 one event at a time. Skip animation switches to live counts for the current run.
+The speed slider defaults to 6 steps per second. Use the arrow keys for fine
+adjustments from one step every two seconds up to 100 steps per second.
+Instant skips playback for this and subsequent runs until you change the speed.
+
 Reset stops the worker and clears the board. Changing size or piece resets the run.
 
 The solver tracks occupied columns and diagonals with bit masks. Superqueens also
