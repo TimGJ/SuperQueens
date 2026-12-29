@@ -3,8 +3,11 @@ import {unpack} from './solver.mjs'
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-GB')
 const file = i => String.fromCharCode(97+i)
-const delays = [1500, 800, 400, 160, 50, 10, 0]
-const delay = () => delays[$('speed').value]
+// Steps per second, with the final stop reserved for instant results.
+const rates = [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, Infinity]
+$('speed').max = rates.length - 1
+const rate = () => rates[$('speed').value]
+const delay = () => 1000 / rate()
 let d, knight = false, worker, timer, paused, finished, latest, trace, cursor, batches, position
 let cells, previous, skipping
 
@@ -189,8 +192,16 @@ $('finish').onclick = () => {
   controls()
 }
 $('speed').oninput = () => {
-  $('rate').textContent = delay() ? (1000/delay()).toFixed(1).replace(/\.0$/,'')+' steps/s' : 'Instant'
-  if (worker && !finished && !paused) advance()
+  const speed = rate()
+  const label = speed === Infinity ? 'Instant' : speed === 0.5 ? '1 step every 2 s'
+    : speed === 1 ? '1 step/s' : speed + ' steps/s'
+  $('rate').textContent = label
+  $('speed').setAttribute('aria-valuetext', label)
+  if (worker && !finished && !paused && cursor < trace.length) {
+    clearTimeout(timer)
+    if (delay()) timer = setTimeout(advance, delay())
+    else advance()
+  }
 }
 $('distinct').onchange = () => browse(1)
 $('prev').onclick = () => browse(position-1)
