@@ -1,4 +1,4 @@
-import {unpack, stride, uniqueFlag} from './solver.mjs'
+import {unpack} from './solver.mjs?v=20'
 
 const $ = id => document.getElementById(id)
 const fmt = n => n.toLocaleString('en-GB')
@@ -43,8 +43,7 @@ function controls() {
   $('run').textContent = !worker ? '▶　Start search' : finished ? '▶　Run again' : paused ? '▶　Resume' : 'Ⅱ　Pause'
   $('step').disabled = !!worker && !finished && (!paused || !latest || (cursor >= trace.length && !latest.done))
   $('finish').hidden = !worker || finished || (cursor >= trace.length && !!latest)
-  $('stop').hidden = d <= 16 || finished || !latest?.saved || latest.done
-  $('status').textContent = !worker ? 'Ready' : finished ? (latest.partial ? 'Partial results' : 'Complete') : paused ? 'Paused' : 'Searching'
+  $('status').textContent = !worker ? 'Ready' : finished ? 'Complete' : paused ? 'Paused' : 'Searching'
 }
 
 function reset() {
@@ -56,7 +55,6 @@ function reset() {
   cursor = 0
   batches = []
   d = Number($('size').value)
-  $('warning').hidden = d <= 16
   $('dimension').textContent = d+' × '+d
   $('caption').textContent = knight ? 'Superqueens' : 'N-Queens'
   $('normal').setAttribute('aria-pressed', !knight)
@@ -81,12 +79,14 @@ function reset() {
   controls()
   $('log').replaceChildren()
   log(knight ? 'Superqueens also attack with a knight’s move.' : 'Queens attack along rows, columns and diagonals.')
+  if (d > 16) return log('Long search. Only the first 5 million solutions are stored for browsing.')
   log('Ready. Start the search or step through each move.')
 }
 
 function browse(number) {
   const distinct = $('distinct').checked
-  const count = distinct ? latest.savedUnique : latest.saved
+  const gallery = batches.at(-1)
+  const count = distinct ? gallery.unique : gallery.total
   position = Math.min(count,Math.max(1,Math.trunc(number)||1))
   $('index').value = position
   $('index').max = count
@@ -95,11 +95,11 @@ function browse(number) {
   $('next').disabled = position === count
   const key = distinct ? 'unique' : 'total'
   const batch = batches.find(b => b[key] >= position)
-  let offset = batch.data.length - stride*(batch.total-position+1)
+  let offset = batch.data.length - 3*(batch.total-position+1)
   if (distinct) {
     let index = batch.unique
-    for (offset = batch.data.length-stride; offset >= 0; offset -= stride) {
-      if ((batch.data[offset] & uniqueFlag) && index-- === position) break
+    for (offset = batch.data.length-3; offset >= 0; offset -= 3) {
+      if ((batch.data[offset+2] & 0x80000000) && index-- === position) break
     }
   }
   draw(unpack(batch.data,offset,d),latest.target)
@@ -134,9 +134,9 @@ function advance(single = false) {
       worker.terminate()
       if (latest.total) {
         $('results').hidden = false
-        $('limited').hidden = latest.total <= latest.saved
         browse(1)
-        log((latest.partial ? 'Stopped. ' : 'Complete. ')+fmt(latest.total)+' solutions with '+latest.target+' pieces.')
+        if (latest.total > batches.at(-1).total) log('Browsing the first 5 million solutions.')
+        log('Complete. '+fmt(latest.total)+' solutions with '+latest.target+' pieces.')
       } else {
         draw(latest.board,d)
         log('Complete. No solution exists with '+d+' queens.')
@@ -153,13 +153,13 @@ function start(single) {
   reset()
   paused = single
   $('log').replaceChildren()
-  worker = new Worker('./worker.mjs',{type:'module'})
+  worker = new Worker('./worker.mjs?v=20',{type:'module'})
   worker.onerror = () => {
     reset()
     log('Search failed. Check the browser console and reload.')
   }
   worker.onmessage = ({data}) => {
-    if (data.data.length) batches.push({data:data.data,total:data.saved,unique:data.savedUnique})
+    if (data.data.length) batches.push({data:data.data,total:data.total,unique:data.unique})
     const initial = !latest
     latest = data
     trace.push(...data.trace)
@@ -186,12 +186,6 @@ $('run').onclick = () => {
 $('step').onclick = () => {
   if (!worker || finished) return start(true)
   advance(true)
-}
-$('stop').onclick = () => {
-  latest.partial = true
-  latest.done = true
-  skipping = true
-  advance()
 }
 $('finish').onclick = () => {
   paused = false
