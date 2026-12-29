@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Superqueens · N-Queens visualiser</title>
+<link rel="stylesheet" href="style.css">
+<header><div class="wrap"><h1><span class="piece">♛</span> Superqueens</h1>
+<button id="help">ⓘ &nbsp; How it works</button></div></header>
+<main class="wrap">
+<section class="left">
+<div class="bar"><h2 id="caption">Chessboard</h2><span id="status">Example</span></div>
+<div id="board" role="img"></div>
+<div class="stats card">
+<div>Queens<strong id="placed"></strong></div>
+<div>Solutions<strong id="total">0</strong></div>
+<div>Unique<strong id="unique">0</strong></div>
+</div>
+</section>
+<aside>
+<section class="card controls">
+<h2>Search settings</h2>
+<div class="bar"><label for="size">Board size</label><output id="dimension" for="size"></output></div>
+<input type="range" id="size" min="1" max="16" value="8">
+<div class="ends"><span>1</span><span>16</span></div>
+<label for="mode">Piece type</label>
+<div class="group" id="mode">
+<button id="normal" aria-pressed="true"><span class="piece">♛</span> Queen</button>
+<button id="super" aria-pressed="false"><span class="piece">♛⁺</span> Superqueen</button></div>
+<div class="bar"><label for="speed">Animation speed</label><output id="rate" for="speed"></output></div>
+<input type="range" id="speed" min="0" max="6" value="3">
+<div class="ends"><span>Slow</span><span>Instant</span></div>
+<div class="actions"><button id="run">▶　Start search</button>
+<button id="step" title="Advance one step">Step</button>
+<button id="reset" aria-label="Reset" title="Reset">↺</button></div>
+<button id="finish" hidden>Skip animation →</button>
+</section>
+<section id="results" class="card" hidden>
+<div class="bar"><h2>Solutions</h2><label><input type="checkbox" id="distinct"> Unique only</label></div>
+<div class="bar"><button id="prev" aria-label="Previous solution">←</button>
+<div><input id="index" aria-label="Solution number" type="number" min="1"> of <span id="count"></span></div>
+<button id="next" aria-label="Next solution">→</button></div>
+</section>
+<section class="card activity"><div class="bar"><h2>Search log</h2><small id="nodes"></small></div>
+<ol id="log"></ol></section>
+</aside>
+</main>
+<dialog id="rules"><form method="dialog"><button style="float:right">Close</button></form>
+<h2>How it works</h2>
+<p>Place one queen per row so no two share a column or diagonal. A Superqueen also attacks like a knight, two squares along one axis and one along the other.</p>
+<p>The solver tries safe squares from left to right. When a path ends it removes a piece and tries the next option. If a full board has no Superqueen solution, it reduces the target by one and tries every choice of empty rows.</p>
+<p>Step through individual moves or start playback. The first 3,000 events are available in detail. Longer searches then show live samples. Skip the animation to see the latest counts immediately.</p>
+<p>Once complete, enter a solution number or use the arrows. Unique only shows one example from each group of rotations and reflections.</p>
+</dialog>
+<script type="module" src="app.mjs"></script>
+</html>
