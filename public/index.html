@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Superqueens · N-Queens visualiser</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20">
 <header><div class="wrap"><h1><span class="piece">♛</span> Superqueens</h1>
 <button id="help">ⓘ &nbsp; How it works</button></div></header>
 <main class="wrap">
@@ -20,9 +20,8 @@
 <section class="card controls">
 <h2>Search settings</h2>
 <div class="bar"><label for="size">Board size</label><output id="dimension" for="size"></output></div>
-<input type="range" id="size" min="1" max="24" value="8">
-<div class="ends"><span>1</span><span>24</span></div>
-<p id="warning" hidden>Full searches can take an extremely long time. Stop early to browse results. Only the first 5 million placements are stored.</p>
+<input type="range" id="size" min="1" max="20" value="8">
+<div class="ends"><span>1</span><span>20</span></div>
 <label for="mode">Piece type</label>
 <div class="group" id="mode">
 <button id="normal" aria-pressed="true"><span class="piece">♛</span> Queen</button>
@@ -33,12 +32,10 @@
 <div class="actions"><button id="run">▶　Start search</button>
 <button id="step" title="Advance one step">Step</button>
 <button id="reset" aria-label="Reset" title="Reset">↺</button></div>
-<button id="stop" hidden>Stop and browse</button>
 <button id="finish" hidden>Skip animation →</button>
 </section>
 <section id="results" class="card" hidden>
 <div class="bar"><h2>Solutions</h2><label><input type="checkbox" id="distinct"> Unique only</label></div>
-<p id="limited" hidden>Browsing the first 5 million placements only.</p>
 <div class="bar"><button id="prev" aria-label="Previous solution">←</button>
 <div><input id="index" aria-label="Solution number" type="number" min="1"> of <span id="count"></span></div>
 <button id="next" aria-label="Next solution">→</button></div>
@@ -51,8 +48,8 @@
 <h2>How it works</h2>
 <p>Place one queen per row so no two share a column or diagonal. A Superqueen also attacks like a knight, two squares along one axis and one along the other.</p>
 <p>The solver tries safe squares from left to right. When a path ends it removes a piece and tries the next option. If a full board has no Superqueen solution, it reduces the target by one and tries every choice of empty rows.</p>
-<p>Step through individual moves or start playback. The first 3,000 events are available in detail. Longer searches then show live samples. Skip the animation to see the latest counts immediately. On large boards, Stop and browse ends the search with partial counts. Unique counts include only symmetry representatives reached so far.</p>
+<p>Step through individual moves or start playback. The first 3,000 events are available in detail. Longer searches then show live samples. Skip the animation to see the latest counts immediately.</p>
 <p>Once complete, enter a solution number or use the arrows. Unique only shows one example from each group of rotations and reflections.</p>
 </dialog>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app.mjs?v=20"></script>
 </html>
